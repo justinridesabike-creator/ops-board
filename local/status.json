@@ -1,5 +1,5 @@
 {
- "reported_at": "2026-12-27T23:10:34Z",
+ "reported_at": "2026-12-28T00:10:37Z",
  "dataride": {
   "last_success": "2026-12-26T03:00:54Z",
   "last_exit": 0
@@ -8,5 +8,5 @@
   "last_success": "2026-12-24T16:30:17Z",
   "last_exit": 0
  },
- "disk_free_gb": 28
+ "disk_free_gb": 27
 }
