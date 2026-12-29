@@ -21,7 +21,7 @@ from datetime import datetime, timedelta, timezone
 
 PERSONAL = "justinridesabike-creator"
 # Kept in a repo secret: this code and page are public, and the repo's name
-# would reveal who is job hunting. Those jobs also get no links on the page.
+# would reveal who is job hunting. Jobs in the automation account get no links on the page.
 JOBS_REPO = os.environ.get("OPS_JOBS_REPO", "")
 CRUISE = "checkcruiseprices/check-cruise-prices"
 HOUR = 3600
@@ -35,9 +35,10 @@ CLOUD_JOBS = [
     dict(id="rankings", label="USAC + UCI ranking downloads", group="Cycling", cadence="Tuesdays at noon",
          repo=f"{PERSONAL}/ranking-downloads", workflow="downloads.yml", stale_h=8 * 24),
     dict(id="gmail", label="Gmail Sorter", group="Personal", cadence="Hourly",
-         repo=f"{PERSONAL}/gmail-sorter-cloud", workflow="sorter.yml", stale_h=3, fail_tolerance=2),
+         repo=f"{PERSONAL}/gmail-sorter-cloud", workflow="sorter.yml", stale_h=3, fail_tolerance=2, automation=True,
+         hide_link=True),
     dict(id="jobs-daily", label="Job search", group="Personal", cadence="Daily",
-         repo=JOBS_REPO, workflow="daily-search.yml", stale_h=30, hide_link=True),
+         repo=JOBS_REPO, workflow="daily-search.yml", stale_h=30, automation=True, hide_link=True),
     dict(id="cruise-prices", label="Cruise price check", group="Check Cruise Prices", cadence="Daily, 6:30 AM",
          repo=CRUISE, workflow="check-prices.yml", stale_h=30, cruise="stage"),
     dict(id="cruise-send", label="Cruise emails sent", group="Check Cruise Prices", cadence="Daily, after review",
@@ -46,7 +47,7 @@ CLOUD_JOBS = [
 COMMIT_JOBS = [
     # A Claude scheduled task: needs the Mac on, so going quiet is a warning.
     dict(id="jobs-hospital", label="Hospital job check", group="Personal", cadence="Daily, 8:30 AM",
-         repo=JOBS_REPO, message="Update hospital seen jobs", stale_h=50),
+         repo=JOBS_REPO, message="Update hospital seen jobs", stale_h=50, automation=True),
 ]
 
 
@@ -298,8 +299,28 @@ def safe(job, fn):
         return row(job, UNKNOWN, f"Couldn't read status ({type(e).__name__})")
 
 
-def collect(now, personal_token, cruise_token, local):
+def resolve_automation(personal_token, automation_token):
+    """Automation jobs live in a second account. Its name stays out of this public
+    code: the token knows who owns it. Returns job -> (job with its repo, token)."""
+    owner = None
+    if automation_token:
+        try:
+            owner = api("user", automation_token)["login"]
+        except (urllib.error.URLError, KeyError, ValueError, TimeoutError):
+            pass   # those rows then read "Couldn't read status"
+
+    def resolve(job):
+        if not (automation_token and job.get("automation")):
+            return job, personal_token
+        if owner:
+            job = {**job, "repo": f"{owner}/{job['repo'].split('/')[-1]}"}
+        return job, automation_token
+    return resolve
+
+
+def collect(now, personal_token, cruise_token, local, automation_token=""):
     rows = []
+    resolve = resolve_automation(personal_token, automation_token)
     cruise_jobs = [j for j in CLOUD_JOBS if j.get("cruise")]
     grouped = None
     if cruise_token:
@@ -314,13 +335,14 @@ def collect(now, personal_token, cruise_token, local):
             else:
                 rows.append(evaluate_runs(job, grouped[job["cruise"]], now))
         else:
-            result = safe(job, lambda j=job: evaluate_runs(j, fetch_runs(j, personal_token), now))
+            result = safe(job, lambda j=job: evaluate_runs(j, fetch_runs(*resolve(j)), now))
             if job.get("hide_link"):
                 result["url"] = None
             rows.append(result)
     for job in COMMIT_JOBS:
         def latest(j=job):
-            commits = api(f"repos/{j['repo']}/commits?per_page=30", personal_token)
+            j, token = resolve(j)
+            commits = api(f"repos/{j['repo']}/commits?per_page=30", token)
             hit = next((c for c in commits if c["commit"]["message"].startswith(j["message"])), None)
             return evaluate_commit(j, parse_ts(hit["commit"]["author"]["date"]) if hit else None, now)
         rows.append(safe(job, latest))
@@ -342,7 +364,7 @@ def main():
         local = None
     personal = os.environ.get("OPS_READ_TOKEN", "")
     cruise = os.environ.get("OPS_CRUISE_TOKEN", "")
-    rows = collect(now, personal, cruise, local)
+    rows = collect(now, personal, cruise, local, os.environ.get("OPS_AUTOMATION_TOKEN", ""))
     previous = None
     if not args.no_previous:
         try:
