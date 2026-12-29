@@ -33,7 +33,8 @@ ICON = {OK: "✓", WARN: "!", BAD: "✕", UNKNOWN: "?"}
 
 CLOUD_JOBS = [
     dict(id="rankings", label="USAC + UCI ranking downloads", group="Cycling", cadence="Tuesdays at noon",
-         repo=f"{PERSONAL}/ranking-downloads", workflow="downloads.yml", stale_h=8 * 24),
+         repo=f"{PERSONAL}/ranking-downloads", workflow="downloads.yml", stale_h=8 * 24, automation=True,
+         hide_link=True),
     dict(id="gmail", label="Gmail Sorter", group="Personal", cadence="Hourly",
          repo=f"{PERSONAL}/gmail-sorter-cloud", workflow="sorter.yml", stale_h=3, fail_tolerance=2, automation=True,
          hide_link=True),

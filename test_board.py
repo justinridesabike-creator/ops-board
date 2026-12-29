@@ -148,16 +148,16 @@ class Automation(unittest.TestCase):
         rows, calls = self.collect("A")
         for path, token in calls:
             if path != "user":
-                self.assertEqual(token, "P" if "ranking-downloads" in path else "A")
+                self.assertEqual(token, "A")
         paths = [p for p, _ in calls]
         self.assertTrue(any(p.startswith("repos/robot/gmail-sorter-cloud/") for p in paths))
+        self.assertTrue(any(p.startswith("repos/robot/ranking-downloads/") for p in paths))
         self.assertEqual(sum(p.startswith("repos/robot/search/") for p in paths), 2)
         self.assertEqual({rows[i]["state"] for i in ("gmail", "jobs-daily", "jobs-hospital")}, {b.OK})
 
     def test_account_name_never_reaches_the_public_page(self):
         rows, _ = self.collect("A")
         self.assertNotIn("robot", str(rows))
-        self.assertIsNotNone(rows["rankings"]["url"])
 
     def test_without_the_token_nothing_changes(self):
         _, calls = self.collect("")
@@ -165,7 +165,7 @@ class Automation(unittest.TestCase):
 
     def test_account_lookup_failure_does_not_stop_the_board(self):
         rows, _ = self.collect("A", user_fails=True)
-        self.assertEqual(rows["rankings"]["state"], b.OK)
+        self.assertIn("disk", rows)
 
 
 class Headline(unittest.TestCase):

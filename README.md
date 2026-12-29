@@ -8,8 +8,8 @@ One phone-friendly page showing whether every scheduled job is healthy.
 - **The page is public.** It shows job names and timing only. Never add client, rider or personal data.
 
 ## Secrets (repo Settings > Secrets > Actions)
-- `OPS_READ_TOKEN`: fine-grained token, owner justinridesabike-creator. Repo: ranking-downloads. Permissions: Actions read, Contents read.
-- `OPS_AUTOMATION_TOKEN`: fine-grained token, owned by the separate automation account that runs Gmail Sorter and the job search. Repos: both of those. Permissions: Actions read, Contents read. The board gets the account's name from the token, so it stays out of this public code.
+- `OPS_READ_TOKEN`: fallback for the jobs below when `OPS_AUTOMATION_TOKEN` isn't set. Not needed otherwise.
+- `OPS_AUTOMATION_TOKEN`: fine-grained token, owned by the separate automation account that runs Gmail Sorter, the job search and the ranking downloads. Repos: all of those. Permissions: Actions read, Contents read. The board gets the account's name from the token, so it stays out of this public code.
 - `OPS_JOBS_REPO`: the job-search repo as owner/name. It's a secret so the name stays out of this public code.
 - `OPS_CRUISE_TOKEN`: fine-grained token, owner checkcruiseprices. Repo: check-cruise-prices. Permissions: Actions read.
 
