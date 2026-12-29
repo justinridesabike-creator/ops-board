@@ -29,6 +29,7 @@ jobs:
       - name: Build the board
         env:
           OPS_READ_TOKEN: ${{ secrets.OPS_READ_TOKEN }}
+          OPS_AUTOMATION_TOKEN: ${{ secrets.OPS_AUTOMATION_TOKEN }}
           OPS_CRUISE_TOKEN: ${{ secrets.OPS_CRUISE_TOKEN }}
           OPS_JOBS_REPO: ${{ secrets.OPS_JOBS_REPO }}
         run: python3 build_board.py

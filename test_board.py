@@ -1,5 +1,6 @@
 import unittest
 from datetime import datetime, timedelta, timezone
+from unittest import mock
 
 import build_board as b
 
@@ -118,6 +119,53 @@ class CruiseKind(unittest.TestCase):
         self.assertIsNone(b.cruise_kind([self.step("Daily price catalog (every sailing)", "skipped"),
                                          self.step("Check out the price catalog (x)", "success"),
                                          self.step("Check out the outbox (x)", "skipped")]))
+
+
+class Automation(unittest.TestCase):
+    def collect(self, automation_token, user_fails=False):
+        calls = []
+
+        def api(path, token):
+            calls.append((path, token))
+            if path == "user":
+                if user_fails:
+                    raise b.urllib.error.URLError("down")
+                return {"login": "robot"}
+            if "/commits" in path:
+                return [{"commit": {"message": "Update hospital seen jobs", "author": {"date": b.iso(NOW)}}}]
+            return {"workflow_runs": [{"id": 1, "conclusion": "success", "created_at": b.iso(NOW),
+                                       "html_url": f"https://github.com/{path}"}]}
+
+        def moved(j):
+            return {**j, "repo": "old/search"} if j["id"].startswith("jobs-") else j
+        with mock.patch.object(b, "api", api), \
+                mock.patch.object(b, "CLOUD_JOBS", [moved(j) for j in b.CLOUD_JOBS]), \
+                mock.patch.object(b, "COMMIT_JOBS", [moved(j) for j in b.COMMIT_JOBS]):
+            rows = b.collect(NOW, "P", "", None, automation_token)
+        return {r["id"]: r for r in rows}, calls
+
+    def test_moved_jobs_use_the_automation_account(self):
+        rows, calls = self.collect("A")
+        for path, token in calls:
+            if path != "user":
+                self.assertEqual(token, "P" if "ranking-downloads" in path else "A")
+        paths = [p for p, _ in calls]
+        self.assertTrue(any(p.startswith("repos/robot/gmail-sorter-cloud/") for p in paths))
+        self.assertEqual(sum(p.startswith("repos/robot/search/") for p in paths), 2)
+        self.assertEqual({rows[i]["state"] for i in ("gmail", "jobs-daily", "jobs-hospital")}, {b.OK})
+
+    def test_account_name_never_reaches_the_public_page(self):
+        rows, _ = self.collect("A")
+        self.assertNotIn("robot", str(rows))
+        self.assertIsNotNone(rows["rankings"]["url"])
+
+    def test_without_the_token_nothing_changes(self):
+        _, calls = self.collect("")
+        self.assertEqual({t for _, t in calls}, {"P"})
+
+    def test_account_lookup_failure_does_not_stop_the_board(self):
+        rows, _ = self.collect("A", user_fails=True)
+        self.assertEqual(rows["rankings"]["state"], b.OK)
 
 
 class Headline(unittest.TestCase):
